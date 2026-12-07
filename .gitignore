@@ -1,0 +1,10 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+dist/
+.claude/
+installer/gen/
+installer/target/
+out/
+signed-app/
+signed-setup/

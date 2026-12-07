@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Proryv Soundpad",
+  "mainBinaryName": "proryv-soundpad",
+  "version": "0.1.0",
+  "identifier": "dev.proryv.soundpad",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "publisher": "Proryv",
+    "category": "Utility",
+    "shortDescription": "Звуки в микрофон по горячим клавишам",
+    "copyright": "© 2026 Proryv. GPL-3.0",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}
