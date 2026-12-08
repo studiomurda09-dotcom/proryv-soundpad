@@ -1,1 +1,194 @@
-<!doctype html><title>x</title>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proryv Soundpad</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="titlebar" data-tauri-drag-region>
+    <div class="tb-left" data-tauri-drag-region>
+      <span class="brand" data-tauri-drag-region><img src="logo.png" alt="" data-tauri-drag-region>Proryv Soundpad</span>
+      <span class="ver" id="ver" data-tauri-drag-region>v0.1.0</span>
+    </div>
+    <div class="tb-right">
+      <button class="win-btn" id="btnMin" title="Свернуть"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="win-btn close" id="btnClose" title="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </div>
+
+  <div class="app">
+    <nav class="sidebar">
+      <a data-page="sounds" class="active"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Звуки</a>
+      <a data-page="mic"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Микрофон</a>
+      <div class="grow"></div>
+      <button class="nav-update hidden" id="navUpdate"><b id="navUpdateText"></b><span>Обновить</span></button>
+      <a data-page="settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Настройки</a>
+      <a data-page="about"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>О программе</a>
+    </nav>
+
+    <main class="content">
+      <!-- Звуки -->
+      <section class="page active" id="page-sounds">
+        <div class="hero">
+          <svg class="waves" viewBox="0 0 520 260" preserveAspectRatio="none"></svg>
+          <div class="hero-main">
+            <div class="eyebrow" id="heroLabel">БИБЛИОТЕКА</div>
+            <div class="big"><span id="bigNum">0</span><span class="unit" id="bigUnit">звуков</span></div>
+            <div class="bar" id="heroBar"><i></i></div>
+            <div class="bar-sub" id="heroSub"></div>
+          </div>
+          <div class="hero-side">
+            <button class="btn primary" id="btnAdd">Добавить звуки</button>
+            <button class="btn ghost" id="btnStopAll">Остановить все</button>
+          </div>
+        </div>
+
+        <div class="card cable-card hidden" id="cableCard">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></svg>
+          <div class="ri-text"><b>Нужен виртуальный микрофон VB-CABLE</b><small>Без него звуки слышите только вы. Программа скачает его с сайта авторов и запустит установку.</small></div>
+          <button class="btn primary sm" data-goto="mic">Установить</button>
+        </div>
+
+        <h2>Громкость</h2>
+        <div class="list">
+          <div class="row-item"><div class="ri-text"><div>Себе</div><small>Сколько слышите вы в наушниках.</small></div>
+            <div class="vol"><input type="range" min="0" max="100" step="1" class="range" data-vol="vol_self"><span class="mono" data-vol-val="vol_self"></span></div></div>
+          <div class="row-item"><div class="ri-text"><div>В микрофон</div><small>Сколько слышат в Discord и играх.</small></div>
+            <div class="vol"><input type="range" min="0" max="100" step="1" class="range" data-vol="vol_mic"><span class="mono" data-vol-val="vol_mic"></span></div></div>
+        </div>
+
+        <div class="h2-row"><h2>Звуки</h2><small>Перетащите mp3, wav или ogg прямо в окно. Клавиши работают и в играх, когда окно закрыто.</small></div>
+        <div id="sounds"></div>
+      </section>
+
+      <!-- Микрофон -->
+      <section class="page" id="page-mic">
+        <h1>Виртуальный микрофон</h1>
+        <p class="sub">Звуки идут в VB-CABLE — бесплатный виртуальный кабель от VB-Audio. Discord и игры видят его как микрофон «CABLE Output», а ваш голос программа подмешивает туда же.</p>
+
+        <div class="card">
+          <div class="cable-state">
+            <span class="status-dot" id="cableDot"></span>
+            <div class="ri-text"><div id="cableTitle"></div><small id="cableText"></small></div>
+            <button class="btn primary sm hidden" id="cableInstall">Установить VB-CABLE</button>
+            <button class="btn ghost sm hidden" id="cableRecheck">Проверить снова</button>
+          </div>
+          <div class="progress-line hidden" id="cableProgress"><span class="spin"></span><span id="cableStep"></span></div>
+        </div>
+
+        <h2>Устройства</h2>
+        <div class="list">
+          <div class="row-item"><div class="ri-text"><div>Наушники</div><small>Куда звуки идут, чтобы их слышали вы.</small></div>
+            <select data-setting="out_device" id="selOut" data-raw></select></div>
+          <div class="row-item"><div class="ri-text"><div>Ваш микрофон</div><small>Голос с него идёт в «CABLE Output» вместе со звуками.</small></div>
+            <select data-setting="mic_device" id="selMic" data-raw></select></div>
+          <label class="row-item"><div class="ri-text"><div>Пропускать голос в виртуальный микрофон</div><small id="voiceState">Вас слышно в Discord и между звуками, и во время них. Выключите, если в CABLE должны идти только звуки.</small></div>
+            <span class="switch"><input type="checkbox" data-setting="mic_passthrough"><i></i></span></label>
+        </div>
+
+        <h2>Как включить в Discord</h2>
+        <div class="list steps">
+          <div class="row-item"><div class="ri-text"><div>Откройте Discord → Настройки → «Голос и видео»</div></div></div>
+          <div class="row-item"><div class="ri-text"><div>Устройство ввода: «CABLE Output (VB-Audio Virtual Cable)»</div><small>В играх — так же: выберите «CABLE Output» микрофоном в настройках звука игры.</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>Шумоподавление — «Стандартное» или выключено</div><small>Krisp считает звуки шумом и может их глушить.</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>Проверьте: нажмите клавишу звука во время «Проверки микрофона»</div><small>Полоска громкости в Discord должна прыгнуть.</small></div></div>
+        </div>
+      </section>
+
+      <!-- Настройки -->
+      <section class="page" id="page-settings">
+        <h1>Настройки</h1>
+        <p class="sub">Всё сохраняется само — кнопки «Сохранить» нет.</p>
+
+        <h2>Горячие клавиши</h2>
+        <div class="list">
+          <div class="row-item"><div class="ri-text"><div>Остановить все звуки</div><small>Работает везде, даже в игре.</small></div>
+            <button class="key" id="stopKey"></button></div>
+        </div>
+
+        <h2>Работа в фоне</h2>
+        <div class="list">
+          <label class="row-item"><div class="ri-text"><div>Крестик сворачивает в трей</div><small>Окно закрывается полностью, остаются только звук и горячие клавиши — почти без расхода памяти. Выйти — через значок в трее.</small></div>
+            <span class="switch"><input type="checkbox" data-setting="close_to_tray"><i></i></span></label>
+          <label class="row-item"><div class="ri-text"><div>Запускать вместе с Windows</div><small>Сразу в трей, без окна.</small></div>
+            <span class="switch"><input type="checkbox" id="autostart"><i></i></span></label>
+        </div>
+
+        <h2>Внешний вид</h2>
+        <div class="list">
+          <div class="row-item"><div class="ri-text"><div>Тема</div><small>Тёмная, чёрная (для OLED-экранов) или светлая.</small></div>
+            <select data-setting="theme"><option value="dark">Тёмная</option><option value="black">Чёрная</option><option value="light">Светлая</option></select></div>
+          <div class="row-item"><div class="ri-text"><div>Акцентный цвет</div><small>Кнопки, прогресс, галочки и переключатели.</small></div>
+            <div class="swatches" id="swatches"></div></div>
+          <div class="row-item"><div class="ri-text"><div>Картинка на фоне</div><small>Своя картинка под интерфейсом. Хранится в настройках — исходный файл можно удалить.</small></div>
+            <button class="btn ghost sm" id="bgPick">Выбрать…</button><button class="btn link sm" id="bgClear">Убрать</button>
+            <input type="file" id="bgFile" accept="image/*" hidden></div>
+          <div class="row-item" id="bgDimRow"><div class="ri-text"><div>Затемнение картинки</div><small>Чтобы текст хорошо читался.</small></div>
+            <span class="mono" id="bgDimVal"></span><input type="range" min="0" max="90" step="5" data-setting="bg_dim" class="range"></div>
+          <div class="row-item"><div class="ri-text"><div>Прозрачность окна</div><small>Сквозь окно размыто виден рабочий стол. Mica и Acrylic работают только в Windows 11.</small></div>
+            <select data-setting="backdrop"><option value="none">Нет</option><option value="mica">Mica</option><option value="acrylic">Acrylic</option></select></div>
+          <label class="row-item"><div class="ri-text"><div>Анимации</div><small>Отключите для слабых ПК.</small></div>
+            <span class="switch"><input type="checkbox" data-setting="animations"><i></i></span></label>
+        </div>
+
+        <h2>Язык и обновления</h2>
+        <div class="list">
+          <div class="row-item"><div class="ri-text"><div>Язык</div></div>
+            <select data-setting="language"><option value="system">Как в Windows</option><option value="ru" data-raw>Русский</option><option value="en">English</option></select></div>
+          <div class="row-item"><div class="ri-text"><div>Проверять обновления при запуске</div><small>Программа спросит у GitHub номер последней версии. Больше ничего не отправляется.</small></div>
+            <select data-setting="check_updates"><option value="ask">Спросить</option><option value="on">Да</option><option value="off">Нет</option></select></div>
+        </div>
+
+        <h2>Данные</h2>
+        <div class="list">
+          <div class="row-item"><div class="ri-text"><div>Сбросить настройки</div><small>Громкость, устройства, тема и цвет вернутся к стандартным. Звуки и их клавиши останутся.</small></div>
+            <button class="btn ghost sm" id="resetAll">Сбросить</button></div>
+        </div>
+      </section>
+
+      <!-- О программе -->
+      <section class="page" id="page-about">
+        <div class="about">
+          <img class="logo" src="logo.png" alt="">
+          <h1>Proryv Soundpad <span class="ver" id="aboutVer"></span></h1>
+          <p class="sub">Звуки в микрофон по горячим клавишам — для Discord и игр. Написано на Rust.</p>
+          <div class="list narrow">
+            <div class="row-item"><div class="ri-text"><div>Обновления</div><small id="upText">Новые версии ставятся прямо из программы.</small></div><button class="btn ghost sm" id="upBtn">Проверить</button></div>
+            <div class="row-item"><div class="ri-text"><div>Discord-сервер</div><small>Новости, помощь и другие утилиты Proryv.</small></div><button class="btn primary sm" data-discord>Открыть</button></div>
+            <div class="row-item"><div class="ri-text"><div>Виртуальный кабель</div><small>VB-CABLE © VB-Audio Software. Donationware — поддержите авторов, если пользуетесь.</small></div><button class="btn ghost sm" data-link="vbcable">Сайт</button></div>
+            <div class="row-item"><div class="ri-text"><div>Лицензия</div></div><span class="mono">GPL-3.0</span></div>
+            <div class="row-item"><div class="ri-text"><div>Движок</div></div><span class="mono">Rust + Tauri</span></div>
+          </div>
+          <h2>Принципы</h2>
+        </div>
+        <div class="list narrow">
+          <div class="row-item"><div class="ri-text"><div>Бесплатно. Навсегда</div><small>Как и все утилиты Proryv — без подписок, платных версий и «премиума».</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>Почти не ест память</div><small>В трее окно закрывается целиком. Устройства звука открываются, только когда нужны.</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>Кабель — от его авторов</div><small>VB-CABLE скачивается только с vb-audio.com и только по вашей кнопке. Перед запуском проверяем цифровую подпись.</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>Без рекламы и телеметрии</div><small>Открытый код. Ваши звуки и голос никуда не отправляются.</small></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drop-over hidden" id="dropOver"><div>Отпустите, чтобы добавить звуки</div></div>
+
+  <div class="modal hidden" id="modal">
+    <div class="modal-box">
+      <h3 id="mTitle"></h3>
+      <p id="mText"></p>
+      <input id="mInput" class="hidden" spellcheck="false" data-raw>
+      <div class="modal-actions">
+        <button class="btn ghost" id="mCancel">Отмена</button>
+        <button class="btn primary" id="mOk">Да</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

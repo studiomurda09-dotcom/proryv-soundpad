@@ -185,6 +185,17 @@ fn set_hotkey(app: AppHandle, st: St, id: u64, hotkey: String) -> Result<(), Str
     lock(&st.lib).save()
 }
 
+/// Пока пользователь записывает новое сочетание, наши клавиши не должны его перехватывать.
+#[tauri::command]
+fn hotkeys_pause(app: AppHandle) {
+    let _ = app.global_shortcut().unregister_all();
+}
+
+#[tauri::command]
+fn hotkeys_resume(app: AppHandle) -> Vec<String> {
+    register_hotkeys(&app)
+}
+
 /* ------------------------------------------------------------ команды: звук */
 
 #[tauri::command]
@@ -210,6 +221,11 @@ fn playing(st: St) -> Vec<u64> {
 #[tauri::command]
 fn audio_status(st: St) -> audio::Status {
     st.audio.status()
+}
+
+#[tauri::command]
+fn rescan_audio(st: St) {
+    st.audio.rescan();
 }
 
 #[tauri::command]
@@ -455,12 +471,15 @@ pub fn run() {
             rename_sound,
             remove_sound,
             set_hotkey,
+            hotkeys_pause,
+            hotkeys_resume,
             play,
             stop,
             stop_all,
             playing,
             audio_status,
             devices,
+            rescan_audio,
             cable_install,
             get_settings,
             default_settings,

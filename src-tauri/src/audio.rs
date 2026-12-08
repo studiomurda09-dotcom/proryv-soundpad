@@ -703,4 +703,51 @@ mod tests {
         assert!((buf[100] - 0.25).abs() < 1e-4);
         assert!(sh.mic.lock().unwrap().q.len() < 44_100 / 10, "задержка не копится");
     }
+
+    /// Живая проверка на настоящих устройствах: cargo test live_devices -- --ignored --nocapture
+    /// Тихий тон 0,4 с уходит в наушники и в CABLE Input (если кабеля нет — во второе устройство вывода),
+    /// голос с микрофона подмешивается в кабель.
+    #[test]
+    #[ignore]
+    fn live_devices() {
+        let host = cpal::default_host();
+        for (n, _) in outputs(&host) {
+            println!("вывод: {n}{}", if is_cable_render(&n) { "  <- CABLE" } else { "" });
+        }
+        for (n, _) in inputs(&host) {
+            println!("ввод:  {n}");
+        }
+        let sh = Arc::new(shared());
+        sh.gain[PHONES].store(0.05f32.to_bits(), Relaxed);
+        sh.gain[CABLE].store(0.05f32.to_bits(), Relaxed);
+        let (pn, pd) = pick_out(&host, "").expect("нет наушников");
+        let (cn, cd) = find_cable(&host).or_else(|| outputs(&host).into_iter().find(|(n, _)| *n != pn)).unwrap_or((pn.clone(), pd.clone()));
+        let (mn, md) = pick_mic(&host, "").expect("нет микрофона");
+        println!("наушники: {pn}
+кабель:   {cn}
+микрофон: {mn}");
+        let rate = 48_000;
+        let data: Vec<i16> = (0..rate * 2 / 5).flat_map(|i| {
+            let v = ((i as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 20000.0) as i16;
+            [v, v]
+        }).collect();
+        sh.voices.lock().unwrap().push(Voice { id: 1, clip: Arc::new(Clip { rate: rate as u32, data }), pos: [0.0; 2], done: [false; 2] });
+        let _p = open_out(&pd, PHONES, &sh).expect("наушники не открылись");
+        let _c = open_out(&cd, CABLE, &sh).expect("кабель не открылся");
+        let _m = open_mic(&md, &sh).expect("микрофон не открылся");
+        sh.mic_on.store(true, Relaxed);
+        let t = Instant::now();
+        while !sh.voices.lock().unwrap()[0].done.iter().all(|&d| d) && t.elapsed() < Duration::from_secs(3) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let el = t.elapsed();
+        let v = &sh.voices.lock().unwrap()[0];
+        println!("доиграл за {el:?}: наушники {}, кабель {}", v.done[PHONES], v.done[CABLE]);
+        assert!(v.done[PHONES] && v.done[CABLE], "звук не доиграл на обоих устройствах");
+        assert!(el >= Duration::from_millis(300), "доиграл слишком быстро — устройство не забирало звук в реальном времени");
+        let m = sh.mic.lock().unwrap();
+        println!("микрофон: {} Гц, в буфере {} сэмплов, primed={}", m.rate, m.q.len(), m.primed);
+        assert!(m.rate > 0 && m.q.len() < m.rate as usize / 5, "голос копится, а не уходит в кабель");
+        assert!(!sh.broken.load(Relaxed));
+    }
 }
