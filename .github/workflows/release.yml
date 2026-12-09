@@ -1,0 +1,119 @@
+# Сборка релиза: программа -> подпись -> установщик (с подписанной программой внутри) -> подпись -> черновик релиза.
+# Запуск: git tag v0.1.0 && git push origin v0.1.1  (или вручную во вкладке Actions).
+# Подпись через SignPath включается сама, когда в Settings -> Secrets заданы SIGNPATH_API_TOKEN
+# и в Settings -> Variables — SIGNPATH_ORGANIZATION_ID. Без них собирается неподписанная версия.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+  SIGNPATH_ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+  SIGNPATH_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'proryv-soundpad' }}
+  SIGNPATH_POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            installer
+
+      - name: Install dependencies
+        run: npm ci
+
+      # ---------- 1. Программа ----------
+      - name: Build app
+        run: npx tauri build --no-bundle
+
+      - name: Upload unsigned app
+        id: up-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-unsigned
+          path: src-tauri/target/release/proryv-soundpad.exe
+
+      - name: Sign app (SignPath)
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORG }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.up-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-app
+
+      - name: Pick app for installer
+        shell: pwsh
+        run: |
+          $signed = "signed-app/proryv-soundpad.exe"
+          $exe = if (Test-Path $signed) { $signed } else { "src-tauri/target/release/proryv-soundpad.exe" }
+          "PAYLOAD=$((Resolve-Path $exe).Path)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Payload: $exe"
+
+      # ---------- 2. Установщик ----------
+      - name: Build installer
+        working-directory: installer
+        run: npx tauri build --no-bundle
+
+      - name: Name installer
+        id: name
+        shell: pwsh
+        run: |
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item installer/target/release/proryv-soundpad-setup.exe "out/ProryvSoundpad-Setup-$ver.exe"
+          "version=$ver" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload unsigned installer
+        id: up-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-unsigned
+          path: out/ProryvSoundpad-Setup-${{ steps.name.outputs.version }}.exe
+
+      - name: Sign installer (SignPath)
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORG }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.up-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-setup
+
+      # ---------- 3. Черновик релиза ----------
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = "${{ steps.name.outputs.version }}"
+          $file = if (Test-Path "signed-setup/ProryvSoundpad-Setup-$ver.exe") { "signed-setup/ProryvSoundpad-Setup-$ver.exe" } else { "out/ProryvSoundpad-Setup-$ver.exe" }
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { gh release upload $tag $file --clobber }
+          else { gh release create $tag $file --draft --title "Proryv Soundpad $ver" --notes "Описание релиза — допишите перед публикацией." }

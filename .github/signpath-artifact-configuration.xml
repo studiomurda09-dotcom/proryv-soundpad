@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Конфигурация артефакта для SignPath (вставить в проект на портале SignPath).
+     GitHub Actions передаёт exe внутри zip-архива артефакта — подписываем каждый exe Authenticode. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="*.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

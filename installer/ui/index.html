@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Установка Proryv Soundpad</title>
+<style>
+  :root {
+    --bg: #151515; --left-a: #262626; --left-b: #0c0c0c;
+    --card: rgba(255,255,255,.04); --card-border: rgba(255,255,255,.08);
+    --track: rgba(255,255,255,.14); --text: #fff; --text-2: #c9c9c9; --text-3: #7d7d7d; --err: #ff6b6b;
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; }
+  .hidden { display: none !important; }
+  .win { display: grid; grid-template-columns: 43% minmax(0, 1fr); height: 100%; }
+
+  /* ---------- Левая панель ---------- */
+  .left { position: relative; overflow: hidden; background: radial-gradient(110% 90% at 30% 35%, var(--left-a) 0%, var(--left-b) 70%); border-right: 1px solid var(--card-border); }
+  .waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .waves path { fill: none; stroke: #fff; stroke-width: .7; }
+  .logo { position: absolute; left: 50%; top: 32%; width: 170px; transform: translate(-50%, -50%); filter: drop-shadow(0 20px 40px rgba(0,0,0,.6)); animation: float 6s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translate(-50%, -54%); } }
+  .tip { position: absolute; left: 40px; right: 40px; bottom: 74px; font-size: 19px; line-height: 1.35; font-weight: 500; transition: opacity .35s; min-height: 78px; display: flex; align-items: flex-end; }
+  .dots { position: absolute; left: 40px; bottom: 44px; display: flex; gap: 6px; }
+  .dots span { width: 28px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.16); transition: background .3s; }
+  .dots span.on { background: #fff; }
+
+  /* ---------- Правая панель ---------- */
+  .right { position: relative; display: flex; flex-direction: column; }
+  .top { height: 52px; display: flex; align-items: center; justify-content: space-between; padding-left: 26px; }
+  .ver { color: var(--text-3); font-size: 12px; }
+  .wbtns { display: flex; height: 100%; }
+  .wbtn { width: 50px; height: 100%; border: 0; background: none; color: var(--text-2); display: grid; place-items: center; }
+  .wbtn:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .wbtn.close:hover { background: #c42b1c; }
+  .wbtn svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.4; fill: none; }
+  .main { flex: 1; padding: 46px 66px 40px; display: flex; flex-direction: column; }
+  .screen { animation: in .25s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } }
+
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--text-2); }
+  .title { font: 700 44px/1.05 var(--display); margin: 10px 0 8px; letter-spacing: -.01em;
+    background: linear-gradient(180deg, #fff 35%, #a9a9a9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { color: var(--text-2); margin: 0 0 24px; max-width: 380px; }
+  .big { display: flex; align-items: baseline; gap: 4px; margin: 12px 0 18px; }
+  .big b { font: 700 76px/1 var(--display); letter-spacing: -.02em; background: linear-gradient(180deg, #fff 35%, #a9a9a9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .big span { font: 700 26px var(--display); color: var(--text-2); }
+  .bar { height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: #fff; border-radius: 4px; transition: width .25s ease; }
+  .bar-sub { margin: 10px 0 26px; color: var(--text-3); font-size: 13px; min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .list { border: 1px solid var(--card-border); border-radius: 12px; background: var(--card); overflow: hidden; }
+  .item { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-top: 1px solid var(--card-border); color: var(--text-3); transition: color .2s; }
+  .item:first-child { border-top: 0; }
+  .item.done { color: var(--text-2); }
+  .item.active { color: #fff; font-weight: 600; }
+  .item small { display: block; font-weight: 400; color: var(--text-3); font-size: 12px; margin-top: 2px; }
+  .ico { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
+  .ico .ring { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.25); }
+  .ico .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); border-top-color: #fff; animation: spin .8s linear infinite; }
+  .ico .ok { width: 18px; height: 18px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .ico .ok svg { width: 11px; height: 11px; stroke: #111; stroke-width: 3.2; fill: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  label.item { cursor: default; color: var(--text); }
+  label.item:hover { background: rgba(255,255,255,.03); }
+  label.item input { display: none; }
+  label.item .chk { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.3); display: grid; place-items: center; flex: none; }
+  label.item .chk svg { width: 11px; height: 11px; stroke: #111; stroke-width: 3.2; fill: none; opacity: 0; }
+  label.item input:checked + .chk { background: #fff; border-color: #fff; }
+  label.item input:checked + .chk svg { opacity: 1; }
+  .path { font: 12.5px var(--mono); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .actions { margin-top: auto; display: flex; gap: 10px; justify-content: flex-end; padding-top: 24px; }
+  .btn { font: 600 14px var(--font); border-radius: 9px; padding: 12px 28px; border: 1px solid transparent; transition: filter .12s, transform .08s; }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { background: #fff; color: #111; }
+  .btn.primary:hover { filter: brightness(.9); }
+  .btn.ghost { background: rgba(255,255,255,.06); color: #fff; border-color: rgba(255,255,255,.1); }
+  .btn.ghost:hover { background: rgba(255,255,255,.1); }
+  .btn.danger { background: var(--err); color: #1a0000; }
+  .btn.danger:hover { filter: brightness(.9); }
+  .error { color: var(--err); margin-top: 14px; white-space: pre-line; }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="left" data-tauri-drag-region>
+    <svg class="waves" id="waves" viewBox="0 0 400 580" preserveAspectRatio="none"></svg>
+    <img class="logo" src="logo.png" alt="">
+    <div class="tip" id="tip"></div>
+    <div class="dots" id="dots"></div>
+  </div>
+
+  <div class="right">
+    <div class="top" data-tauri-drag-region>
+      <span class="ver" id="ver" data-tauri-drag-region>v0.3.0</span>
+      <div class="wbtns">
+        <button class="wbtn" id="min" title="Свернуть"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button class="wbtn close" id="close" title="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+    </div>
+
+    <div class="main">
+      <!-- Приветствие -->
+      <div class="screen" id="welcome">
+        <div class="eyebrow" id="wEyebrow">УСТАНОВКА</div>
+        <div class="title">Proryv Soundpad</div>
+        <p class="lead" id="wLead">Звуки в микрофон по горячим клавишам — для Discord и игр.</p>
+        <div class="list">
+          <div class="item" style="color:var(--text)"><div style="flex:1;min-width:0">Папка установки<div class="path" id="path"></div></div></div>
+          <label class="item" id="optDesktop"><input type="checkbox" id="desktop" checked><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Ярлык на рабочем столе</label>
+          <label class="item" id="optLaunch"><input type="checkbox" id="launch" checked><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Запустить после установки</label>
+          <label class="item hidden" id="optWipe"><input type="checkbox" id="wipe"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <div>Удалить звуки и настройки<small>Библиотека звуков и их горячие клавиши пропадут.</small></div></label>
+        </div>
+      </div>
+
+      <!-- Прогресс -->
+      <div class="screen hidden" id="progress">
+        <div class="eyebrow" id="pEyebrow">ПОДГОТОВКА</div>
+        <div class="big"><b id="pct">0</b><span>%</span></div>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="bar-sub" id="sub"></div>
+        <div class="list" id="steps"></div>
+        <div class="error hidden" id="err"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn ghost hidden" id="btnCancel">Отмена</button>
+        <button class="btn primary" id="btnGo">Установить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Английский: те же строки, переводит наблюдатель. */
+const EN = {
+  "Свернуть": "Minimize", "Закрыть": "Close", "УСТАНОВКА": "SETUP", "УДАЛЕНИЕ": "UNINSTALL", "ОБНОВЛЕНИЕ": "UPDATE",
+  "Звуки в микрофон по горячим клавишам — для Discord и игр.": "Sounds into your mic on hotkeys — for Discord and games.",
+  "Папка установки": "Install folder", "Ярлык на рабочем столе": "Desktop shortcut", "Запустить после установки": "Launch after setup",
+  "Удалить звуки и настройки": "Delete sounds and settings", "Библиотека звуков и их горячие клавиши пропадут.": "Your sound library and its hotkeys will be gone.",
+  "ПОДГОТОВКА": "PREPARING", "РАСПАКОВКА": "UNPACKING", "ЯРЛЫКИ": "SHORTCUTS", "ФИНАЛЬНЫЙ ШТРИХ": "FINISHING UP", "УДАЛЕНИЕ ФАЙЛОВ": "REMOVING FILES", "ГОТОВО": "DONE",
+  "Подготовка": "Preparing", "Распаковка": "Unpacking", "Ярлыки": "Shortcuts", "Финальный штрих": "Finishing up", "Удаление файлов": "Removing files", "Готово": "Done",
+  "Отмена": "Cancel", "Установить": "Install", "Обновить": "Update", "Удалить": "Uninstall", "Запустить": "Launch",
+  "Звуки идут и в наушники, и в микрофон — вас слышат в Discord и играх.": "Sounds go to your headphones and your mic — people hear them in Discord and games.",
+  "Ваш голос проходит в тот же микрофон и не пропадает, пока играет звук.": "Your voice goes into the same mic and doesn't drop while a sound plays.",
+  "Горячие клавиши работают в играх, даже когда окно закрыто.": "Hotkeys work in games, even with the window closed.",
+  "В трее почти не ест память: окно закрывается целиком.": "Barely uses memory in the tray: the window closes completely.",
+  "Бесплатно навсегда — как и все утилиты Proryv. Без рекламы и телеметрии.": "Free forever, like all Proryv tools. No ads, no telemetry.",
+  "Ваши исходные звуковые файлы на месте — удаляется только программа. VB-CABLE остаётся.": "Your original sound files stay — only the app is removed. VB-CABLE stays.",
+  "Новые утилиты Proryv выходят в нашем Discord.": "New Proryv tools are announced in our Discord.",
+  "Удалим программу, ярлыки и запись в «Установленных приложениях».": "We'll remove the app, its shortcuts and the Installed apps entry.",
+  "Proryv Soundpad уже установлен — поставим новую версию поверх. Звуки и настройки сохранятся.": "Proryv Soundpad is already installed — the new version goes on top. Sounds and settings are kept.",
+  "Закрываем запущенную копию…": "Closing the running copy…", "Закрываем Proryv Soundpad…": "Closing Proryv Soundpad…", "Меню «Пуск» и рабочий стол": "Start menu and desktop", "Меню «Пуск»": "Start menu",
+  "Регистрируем в «Установленных приложениях»": "Registering in Installed apps", "Удаляем файлы программы": "Removing app files", "Убираем ярлыки": "Removing shortcuts",
+  "Убираем запись из «Установленных приложений»": "Removing the Installed apps entry", "Proryv Soundpad установлен": "Proryv Soundpad is installed",
+  "Proryv Soundpad удалён. Спасибо, что пользовались!": "Proryv Soundpad is removed. Thanks for using it!",
+  "Программа установлена, но ярлыки создать не удалось — найдите её через поиск Windows.": "The app is installed, but shortcuts could not be created — find it with Windows search.",
+};
+if (!/^(ru|be|uk|kk)/i.test(navigator.language || "ru")) {
+  document.documentElement.lang = "en";
+  const tr = (n) => {
+    if (n.nodeType === 3) {
+      const v = EN[n.nodeValue.trim().replace(/\s+/g, " ")] ?? n.nodeValue.replace(/^([\d.]+ \/ [\d.]+) МБ$/, "$1 MB");
+      if (v !== n.nodeValue) n.nodeValue = v;
+    } else if (n.nodeType === 1 && !/^(SCRIPT|STYLE)$/.test(n.tagName)) {
+      if (EN[n.title]) n.title = EN[n.title];
+      n.childNodes.forEach(tr);
+    }
+  };
+  tr(document.body);
+  new MutationObserver((l) => l.forEach((m) => (m.type === "characterData" ? tr(m.target) : m.addedNodes.forEach(tr))))
+    .observe(document.body, { subtree: true, childList: true, characterData: true });
+}
+const T = window.__TAURI__;
+const $ = (s) => document.querySelector(s);
+const invoke = T ? T.core.invoke : mock;
+const listen = T ? T.event.listen : async (_n, f) => { listeners.push(f); return null; };
+
+if (T) {
+  const w = T.window.getCurrentWindow();
+  $("#min").onclick = () => w.minimize();
+  $("#close").onclick = () => (busy ? null : w.close());
+}
+
+/* Волны слева — как в установщике лаунчера */
+(function () {
+  let d = "";
+  for (let i = 0; i < 34; i++) {
+    const o = i * 6;
+    d += `<path d="M-30 ${360 + o * .5} C 80 ${250 + o}, 200 ${520 - o * .4}, 430 ${300 + o * .9}" stroke-opacity="${(.04 + i * .005).toFixed(3)}"/>`;
+  }
+  $("#waves").innerHTML = d;
+})();
+
+let TIPS = [
+  "Звуки идут и в наушники, и в микрофон — вас слышат в Discord и играх.",
+  "Ваш голос проходит в тот же микрофон и не пропадает, пока играет звук.",
+  "Горячие клавиши работают в играх, даже когда окно закрыто.",
+  "В трее почти не ест память: окно закрывается целиком.",
+  "Бесплатно навсегда — как и все утилиты Proryv. Без рекламы и телеметрии.",
+];
+let tipI = 0, tipTimer;
+function startTips() {
+  $("#dots").innerHTML = TIPS.map(() => "<span></span>").join("");
+  const show = () => {
+    $("#tip").style.opacity = 0;
+    setTimeout(() => {
+      $("#tip").textContent = TIPS[tipI];
+      $("#tip").style.opacity = 1;
+      document.querySelectorAll("#dots span").forEach((s, i) => s.classList.toggle("on", i === tipI));
+      tipI = (tipI + 1) % TIPS.length;
+    }, 300);
+  };
+  clearInterval(tipTimer);
+  show();
+  tipTimer = setInterval(show, 5000);
+}
+
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+let STEPS = ["Подготовка", "Распаковка", "Ярлыки", "Финальный штрих"];
+let mode = "install", busy = false, finished = false, auto = false;
+
+function renderSteps(active) {
+  $("#steps").innerHTML = STEPS.map((s, i) => {
+    const cls = i < active ? "done" : i === active ? "active" : "";
+    const ico = i < active ? `<span class="ok">${CHECK}</span>` : i === active ? '<span class="spin"></span>' : '<span class="ring"></span>';
+    return `<div class="item ${cls}"><span class="ico">${ico}</span>${s}</div>`;
+  }).join("");
+  $("#pEyebrow").textContent = (STEPS[active] || "Готово").toUpperCase();
+}
+
+/* Плавно докручиваем число процентов до цели */
+let shown = 0, target = 0;
+(function tick() {
+  if (shown < target) shown = Math.min(target, shown + Math.max(1, Math.round((target - shown) / 6)));
+  $("#pct").textContent = shown;
+  $("#bar").style.width = shown + "%";
+  requestAnimationFrame(tick);
+})();
+
+async function run() {
+  busy = true;
+  $("#welcome").classList.add("hidden");
+  $("#progress").classList.remove("hidden");
+  $("#btnGo").classList.add("hidden");
+  renderSteps(0);
+  const un = await listen("progress", (e) => {
+    target = e.payload.pct;
+    $("#sub").textContent = e.payload.sub;
+    renderSteps(e.payload.step);
+  });
+  try {
+    let warn = "";
+    if (mode === "install") warn = await invoke("install", { desktop: $("#desktop").checked });
+    else await invoke("uninstall", { wipeData: $("#wipe").checked });
+    target = 100;
+    renderSteps(STEPS.length);
+    $("#sub").textContent = mode === "install" ? "Proryv Soundpad установлен" : "Proryv Soundpad удалён. Спасибо, что пользовались!";
+    if (auto) return invoke("finish", { launch: true });
+    if (warn) { $("#err").textContent = warn; $("#err").style.color = "var(--text-2)"; $("#err").classList.remove("hidden"); }
+    finished = true;
+    $("#btnGo").textContent = mode === "install" && $("#launch").checked ? "Запустить" : "Закрыть";
+    $("#btnGo").className = "btn primary";
+  } catch (err) {
+    $("#err").textContent = "Не получилось: " + err + "\nЗакройте Proryv Soundpad, если он открыт, и попробуйте снова.";
+    $("#err").classList.remove("hidden");
+    $("#btnGo").textContent = "Закрыть";
+    finished = true;
+  } finally {
+    if (un) un();
+    busy = false;
+    $("#btnGo").classList.remove("hidden");
+  }
+}
+
+$("#btnGo").onclick = () => {
+  if (finished) return invoke("finish", { launch: mode === "install" && $("#launch").checked && $("#err").classList.contains("hidden") });
+  run();
+};
+
+(async function init() {
+  const info = await invoke("info");
+  mode = info.mode;
+  auto = info.auto;
+  $("#ver").textContent = "v" + info.version;
+  $("#path").textContent = info.dir;
+  if (mode === "uninstall") {
+    STEPS = ["Подготовка", "Удаление файлов", "Ярлыки", "Финальный штрих"];
+    TIPS = ["Ваши исходные звуковые файлы на месте — удаляется только программа. VB-CABLE остаётся.", "Новые утилиты Proryv выходят в нашем Discord."];
+    $("#wEyebrow").textContent = "УДАЛЕНИЕ";
+    $("#wLead").textContent = "Удалим программу, ярлыки и запись в «Установленных приложениях».";
+    $("#optDesktop").classList.add("hidden");
+    $("#optLaunch").classList.add("hidden");
+    $("#optWipe").classList.remove("hidden");
+    $("#btnGo").textContent = "Удалить";
+    $("#btnGo").className = "btn danger";
+    document.title = "Удаление Proryv Soundpad";
+  } else if (info.installed) {
+    $("#wEyebrow").textContent = "ОБНОВЛЕНИЕ";
+    $("#wLead").textContent = "Proryv Soundpad уже установлен — поставим новую версию поверх. Звуки и настройки сохранятся.";
+    $("#btnGo").textContent = "Обновить";
+  }
+  startTips();
+  if (auto) { $("#desktop").checked = false; run(); }
+})();
+
+/* Заглушка для просмотра в браузере */
+function mock(cmd) {
+  if (cmd === "info") return Promise.resolve({ mode: "install", dir: "C:\\Users\\you\\AppData\\Local\\Programs\\Proryv Soundpad", version: "0.1.0", installed: false });
+  if (cmd === "install") return new Promise((res) => {
+    const subs = ["Закрываем запущенную копию…", "4.2 / 9.8 МБ", "Меню «Пуск» и рабочий стол", "Регистрируем…"];
+    let p = 0;
+    const t = setInterval(() => {
+      p += 3;
+      const step = p < 10 ? 0 : p < 78 ? 1 : p < 90 ? 2 : 3;
+      listeners.forEach((f) => f({ payload: { step, pct: Math.min(p, 99), sub: subs[step] } }));
+      if (p >= 100) { clearInterval(t); res(); }
+    }, 120);
+  });
+  return Promise.resolve();
+}
+var listeners = [];
+</script>
+</body>
+</html>
