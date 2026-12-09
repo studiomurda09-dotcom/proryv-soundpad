@@ -33,6 +33,55 @@ fn powershell(script: &str) -> Command {
     c
 }
 
+/// Доступ к устройствам звука по умолчанию: IMMDeviceEnumerator читает, IPolicyConfig
+/// (им пользуется сама панель «Звук») назначает. Роли: 0 console, 1 multimedia, 2 communications.
+const DEFAULTS_CS: &str = r#"
+using System; using System.Runtime.InteropServices;
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { void Activate(); void OpenPropertyStore(); void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); }
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { void EnumAudioEndpoints(); IMMDevice GetDefaultAudioEndpoint(int flow, int role); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator {}
+[Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IPolicyConfig { void a(); void b(); void c(); void d(); void e(); void f(); void g(); void h(); void i(); void j();
+  void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role); }
+[ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PolicyConfigClient {}
+public static class SoundDefaults {
+  public static string Get(int flow, int role) {
+    try { string id; ((IMMDeviceEnumerator)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(flow, role).GetId(out id); return id; } catch { return ""; } }
+  public static void Set(string id, int role) { ((IPolicyConfig)new PolicyConfigClient()).SetDefaultEndpoint(id, role); }
+}
+"#;
+
+/// Текущие устройства по умолчанию: строки «поток роль id» (поток 0 — вывод, 1 — ввод).
+fn save_defaults() -> String {
+    let ps = format!(
+        "Add-Type -TypeDefinition @'\n{DEFAULTS_CS}\n'@; foreach ($f in 0,1) {{ foreach ($r in 0,1,2) {{ $id = [SoundDefaults]::Get($f, $r); if ($id) {{ \"$f $r $id\" }} }} }}"
+    );
+    powershell(&ps).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+}
+
+/// Установщик VB-CABLE делает кабель устройством по умолчанию, и у человека пропадает весь звук.
+/// Возвращаем прежние устройства; Windows переключает их не сразу, поэтому следим ~10 секунд.
+fn restore_defaults(saved: &str) {
+    let list: Vec<String> = saved
+        .lines()
+        .filter_map(|l| {
+            let mut it = l.trim().splitn(3, ' ');
+            let (f, r, id) = (it.next()?, it.next()?, it.next()?);
+            (matches!(f, "0" | "1") && matches!(r, "0" | "1" | "2") && !id.contains('\'')).then(|| format!("@({f},{r},'{id}')"))
+        })
+        .collect();
+    if list.is_empty() {
+        return;
+    }
+    let ps = format!(
+        "Add-Type -TypeDefinition @'\n{DEFAULTS_CS}\n'@; $list = @({}); for ($i = 0; $i -lt 20; $i++) {{ foreach ($d in $list) {{ if ([SoundDefaults]::Get($d[0], $d[1]) -ne $d[2]) {{ try {{ [SoundDefaults]::Set($d[2], $d[1]) }} catch {{}} }} }}; Start-Sleep -Milliseconds 500 }}",
+        list.join(",")
+    );
+    let _ = powershell(&ps).status();
+}
+
 fn ps_quote(p: &Path) -> String {
     format!("'{}'", p.display().to_string().replace('\'', "''"))
 }
@@ -109,6 +158,7 @@ pub fn install(step: impl Fn(&str)) -> Result<(), String> {
     }
 
     step("setup");
+    let saved = save_defaults();
     // Установщик драйвера требует права администратора — Windows спросит разрешение.
     let run = format!(
         "$ErrorActionPreference = 'Stop'; Start-Process -FilePath {} -WorkingDirectory {} -Verb RunAs -Wait",
@@ -116,6 +166,7 @@ pub fn install(step: impl Fn(&str)) -> Result<(), String> {
         ps_quote(&unpacked)
     );
     let ok = powershell(&run).status().map(|s| s.success()).unwrap_or(false);
+    restore_defaults(&saved);
     if !ok {
         return Err("Установка отменена: Windows не получила разрешение администратора".into());
     }

@@ -1,5 +1,5 @@
 # Сборка релиза: программа -> подпись -> установщик (с подписанной программой внутри) -> подпись -> черновик релиза.
-# Запуск: git tag v0.1.0 && git push origin v0.1.1  (или вручную во вкладке Actions).
+# Запуск: git tag v0.1.1 && git push origin v0.1.1  (или вручную во вкладке Actions).
 # Подпись через SignPath включается сама, когда в Settings -> Secrets заданы SIGNPATH_API_TOKEN
 # и в Settings -> Variables — SIGNPATH_ORGANIZATION_ID. Без них собирается неподписанная версия.
 name: Release
