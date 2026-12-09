@@ -79,9 +79,9 @@ fn on_hotkey(app: &AppHandle, sc: &Shortcut) {
 }
 
 fn play_sound(st: &AppState, id: u64) {
-    let path = lock(&st.lib).get(id).map(Library::file_path);
-    if let Some(p) = path {
-        st.audio.play(id, p);
+    let found = lock(&st.lib).get(id).map(|s| (Library::file_path(s), s.gain_db));
+    if let Some((p, db)) = found {
+        st.audio.play(id, p, db);
     }
 }
 
@@ -138,6 +138,16 @@ fn rename_sound(st: St, id: u64, name: String) -> Result<(), String> {
     let mut lib = lock(&st.lib);
     let s = lib.sounds.iter_mut().find(|s| s.id == id).ok_or("Звук не найден")?;
     s.name = name;
+    lib.save()
+}
+
+/// Громкость отдельного звука в дБ.
+#[tauri::command]
+fn set_sound_gain(st: St, id: u64, db: f32) -> Result<(), String> {
+    let db = settings::clamp_db(db);
+    let mut lib = lock(&st.lib);
+    lib.sounds.iter_mut().find(|s| s.id == id).ok_or("Звук не найден")?.gain_db = db;
+    st.audio.set_gain(id, db);
     lib.save()
 }
 
@@ -275,10 +285,10 @@ fn save_settings(app: AppHandle, st: St, settings: Settings) -> Result<(), Strin
 
 /// Громкость меняется сразу, пока тянут ползунок; сохраняется вместе с остальными настройками.
 #[tauri::command]
-fn set_volume(st: St, vol_self: u32, vol_mic: u32) {
+fn set_volume(st: St, self_db: f32, mic_db: f32) {
     let mut s = lock(&st.settings).clone();
-    s.vol_self = vol_self;
-    s.vol_mic = vol_mic;
+    s.self_db = self_db;
+    s.mic_db = mic_db;
     st.audio.apply(&s);
 }
 
@@ -485,6 +495,7 @@ pub fn run() {
             default_settings,
             save_settings,
             set_volume,
+            set_sound_gain,
             autostart_get,
             autostart_set,
             update_check,

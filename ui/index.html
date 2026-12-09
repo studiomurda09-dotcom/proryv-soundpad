@@ -54,9 +54,9 @@
         <h2>Громкость</h2>
         <div class="list">
           <div class="row-item"><div class="ri-text"><div>Себе</div><small>Сколько слышите вы в наушниках.</small></div>
-            <div class="vol"><input type="range" min="0" max="100" step="1" class="range" data-vol="vol_self"><span class="mono" data-vol-val="vol_self"></span></div></div>
-          <div class="row-item"><div class="ri-text"><div>В микрофон</div><small>Сколько слышат в Discord и играх.</small></div>
-            <div class="vol"><input type="range" min="0" max="100" step="1" class="range" data-vol="vol_mic"><span class="mono" data-vol-val="vol_mic"></span></div></div>
+            <div class="vol"><input type="range" min="-30" max="12" step="0.5" class="range" data-vol="self_db"><span class="mono" data-vol-val="self_db" data-raw></span></div></div>
+          <div class="row-item"><div class="ri-text"><div>В микрофон</div><small>Сколько слышат в Discord и играх. 0 дБ — как в файле, выше — громче; перегруз мягко сдерживается.</small></div>
+            <div class="vol"><input type="range" min="-30" max="12" step="0.5" class="range" data-vol="mic_db"><span class="mono" data-vol-val="mic_db" data-raw></span></div></div>
         </div>
 
         <div class="h2-row"><h2>Звуки</h2><small>Перетащите mp3, wav или ogg прямо в окно. Клавиши работают и в играх, когда окно закрыто.</small></div>
@@ -92,8 +92,15 @@
         <div class="list steps">
           <div class="row-item"><div class="ri-text"><div>Откройте Discord → Настройки → «Голос и видео»</div></div></div>
           <div class="row-item"><div class="ri-text"><div>Устройство ввода: «CABLE Output (VB-Audio Virtual Cable)»</div><small>В играх — так же: выберите «CABLE Output» микрофоном в настройках звука игры.</small></div></div>
-          <div class="row-item"><div class="ri-text"><div>Шумоподавление — «Стандартное» или выключено</div><small>Krisp считает звуки шумом и может их глушить.</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>«Обработка голоса»: выключите шумоподавление, эхоподавление и автоматическую регулировку усиления</div><small>Иначе Discord принимает звуки за шум и эхо и глушит их, а автоусиление «качает» громкость. Krisp тоже выключите.</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>Режим ввода: «Активация по голосу» с низким порогом или «Push to talk»</div><small>Снимите «Автоматически определять чувствительность» и сдвиньте порог влево — иначе начало и тихие места звука обрежутся.</small></div></div>
           <div class="row-item"><div class="ri-text"><div>Проверьте: нажмите клавишу звука во время «Проверки микрофона»</div><small>Полоска громкости в Discord должна прыгнуть.</small></div></div>
+        </div>
+
+        <h2>Звуки в наушниках тише во время звонка?</h2>
+        <div class="list steps">
+          <div class="row-item"><div class="ri-text"><div>Windows: Панель управления → «Звук» → вкладка «Связь» → «Действие не требуется»</div><small>По умолчанию Windows приглушает все звуки на 80%, пока идёт звонок. В Discord-микрофон это не попадает — только в ваши наушники.</small></div></div>
+          <div class="row-item"><div class="ri-text"><div>Discord: «Голос и видео» → «Приглушение» — 0%</div><small>Discord сам делает другие программы тише, когда кто-то говорит.</small></div></div>
         </div>
       </section>
 

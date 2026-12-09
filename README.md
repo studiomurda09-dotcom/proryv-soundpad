@@ -18,7 +18,8 @@
 
 - **Библиотека звуков.** mp3, wav и ogg — кнопкой «Добавить звуки» или просто перетащите файлы в окно. Файлы копируются к себе, так что оригиналы можно удалять.
 - **Горячая клавиша на каждый звук.** Работает везде, даже в игре и когда окно закрыто. Повторное нажатие запускает звук заново. Есть общая клавиша «Остановить все» (по умолчанию `Ctrl + Alt + Backspace`).
-- **Две громкости.** «Себе» — сколько слышите вы в наушниках, «В микрофон» — сколько слышат в Discord и играх.
+- **Громкость в дБ.** «Себе» — сколько слышите вы в наушниках, «В микрофон» — сколько слышат в Discord и играх, плюс своя громкость у каждого звука: от −30 до +12 дБ, 0 дБ — как в файле. Перегруз мягко сдерживает лимитер, без хрипа.
+- **Чистый звук.** Если частота файла и устройства разная (44,1 и 48 кГц), звук пересчитывается качественным sinc-ресемплером — верха не срезаются. Если совпадает — идёт отсчёт в отсчёт.
 - **Ваш голос не пропадает.** Настоящий микрофон подмешивается в виртуальный, поэтому вас слышно и между звуками, и во время них. Можно выключить.
 - **Работает в фоне.** Крестик сворачивает в трей, окно при этом закрывается целиком — остаются только звук и горячие клавиши. Можно запускать вместе с Windows.
 
@@ -42,7 +43,10 @@ VB-CABLE — бесплатный виртуальный аудиокабель 
 
 1. Discord → Настройки → «Голос и видео».
 2. Устройство ввода: **CABLE Output (VB-Audio Virtual Cable)**.
-3. Шумоподавление — «Стандартное» или выключено: Krisp считает звуки шумом и глушит их.
+3. «Обработка голоса»: выключите шумоподавление (и Krisp), эхоподавление и автоматическую регулировку усиления — иначе Discord принимает звуки за шум и глушит их.
+4. Режим ввода — «Активация по голосу» с низким порогом (снимите автоопределение чувствительности) или «Push to talk».
+
+Звуки в наушниках тише во время звонка? Это Windows приглушает «другие звуки» на 80%: Панель управления → «Звук» → «Связь» → «Действие не требуется». В Discord — «Приглушение» на 0%.
 
 В играх — так же: выберите «CABLE Output» микрофоном в настройках звука игры.
 
@@ -91,7 +95,8 @@ Get `ProryvSoundpad-Setup-x.y.z.exe` from [Releases](../../releases/latest). Ins
 
 - **Sound library.** mp3, wav and ogg — use “Add sounds” or drop files into the window. Files are copied into the app, so you can delete the originals.
 - **A hotkey for every sound.** Works everywhere, even in games and with the window closed. Pressing again restarts the sound. A global “Stop all” hotkey (`Ctrl + Alt + Backspace` by default).
-- **Two volumes.** “For me” — what you hear in your headphones; “Into the mic” — what people hear in Discord and games.
+- **Volume in dB.** “For me” — what you hear in your headphones; “Into the mic” — what people hear in Discord and games; plus a volume for every sound: −30 to +12 dB, 0 dB is as in the file. A soft limiter holds overload back instead of crackling.
+- **Clean sound.** When the file and device rates differ (44.1 vs 48 kHz) a high-quality sinc resampler converts it — no dulled highs. When they match, samples go through untouched.
 - **Your voice doesn't drop.** Your real microphone is mixed into the virtual one, so people hear you between sounds and during them. Can be turned off.
 - **Runs in the background.** The close button hides to the tray and the window closes completely — only sound and hotkeys keep running. Can start with Windows.
 
@@ -101,7 +106,9 @@ Each sound plays to two places at once: your headphones and the input of the **V
 
 VB-CABLE is a free virtual audio cable by [VB-Audio Software](https://vb-audio.com/Cable/) (donationware — please support the authors if you use it). We **don't redistribute** it. If it's missing, the Microphone tab offers to install it: on your click the app downloads the official package from `download.vb-audio.com` only, checks the digital signature of the VB-Audio installer and runs it as administrator; you press “Install Driver”. A restart may be needed.
 
-**Discord:** Settings → Voice & Video → Input device: **CABLE Output (VB-Audio Virtual Cable)**. Set noise suppression to “Standard” or off — Krisp treats sounds as noise.
+**Discord:** Settings → Voice & Video → Input device: **CABLE Output (VB-Audio Virtual Cable)**. In “Voice Processing” turn off noise suppression (and Krisp), echo cancellation and automatic gain control — otherwise Discord takes sounds for noise. Input mode: Voice Activity with a low threshold (untick automatic sensitivity) or Push to Talk.
+
+Sounds quieter in your headphones during a call? Windows turns “other sounds” down by 80%: Control Panel → Sound → Communications → “Do nothing”. In Discord set Attenuation to 0%.
 
 ## Building
 

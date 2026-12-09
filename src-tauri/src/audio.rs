@@ -10,7 +10,7 @@
 //! и спокойно уходит в сон.
 
 use crate::decode::{self, Clip};
-use crate::settings::Settings;
+use crate::settings::{db_gain, Settings};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, FromSample, Host, SampleFormat, SizedSample, Stream, StreamConfig};
 use serde::Serialize;
@@ -18,7 +18,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
@@ -109,11 +109,101 @@ pub fn devices() -> Devices {
     }
 }
 
+/* ------------------------------------------------------------ ресемплер */
+
+// Частота файла (чаще 44,1 кГц) и устройства (чаще 48 кГц) обычно разные. Линейная
+// интерполяция тут «глушит» звук: срезает верха (−3,5 дБ на 15 кГц) и даёт алиасинг.
+// Поэтому — оконный sinc: 64 отсчёта, окно Кайзера, полоса ровная почти до 20 кГц.
+// Если частоты совпадают, отсчёты копируются как есть.
+
+const TAPS: usize = 64;
+const HALF: i64 = TAPS as i64 / 2;
+const PHASES: usize = 256;
+
+struct Kernel {
+    /// (PHASES + 1) строк по TAPS коэффициентов: дробная позиция 0..=1 с шагом 1/PHASES.
+    rows: Vec<f32>,
+}
+
+fn bessel_i0(x: f64) -> f64 {
+    let (mut sum, mut term) = (1.0, 1.0);
+    for k in 1..64 {
+        term *= (x / (2.0 * k as f64)).powi(2);
+        sum += term;
+        if term < 1e-12 * sum {
+            break;
+        }
+    }
+    sum
+}
+
+impl Kernel {
+    /// `cut` — срез как доля от половины частоты исходника.
+    fn new(cut: f64) -> Self {
+        const BETA: f64 = 8.0;
+        let i0b = bessel_i0(BETA);
+        let mut rows = Vec::with_capacity((PHASES + 1) * TAPS);
+        for p in 0..=PHASES {
+            let frac = p as f64 / PHASES as f64;
+            let row: Vec<f64> = (0..TAPS)
+                .map(|k| {
+                    let t = (k as i64 - (HALF - 1)) as f64 - frac;
+                    let x = t / HALF as f64;
+                    let w = if x.abs() >= 1.0 { 0.0 } else { bessel_i0(BETA * (1.0 - x * x).sqrt()) / i0b };
+                    let a = std::f64::consts::PI * cut * t;
+                    cut * if a == 0.0 { 1.0 } else { a.sin() / a } * w
+                })
+                .collect();
+            // Каждая строка в сумме даёт 1: громкость не «плавает» от позиции.
+            let sum: f64 = row.iter().sum();
+            rows.extend(row.iter().map(|c| (c / sum) as f32));
+        }
+        Self { rows }
+    }
+
+    fn row(&self, p: usize) -> &[f32] {
+        &self.rows[p * TAPS..(p + 1) * TAPS]
+    }
+}
+
+/// Ядро под отношение частот: при понижении частоты срез опускается, чтобы не было алиасинга.
+/// Ядра строятся один раз и только те, что реально нужны (~66 КБ каждое).
+fn kernel(out_rate: f64, in_rate: f64) -> &'static Kernel {
+    static KERNELS: [OnceLock<Kernel>; 13] = [const { OnceLock::new() }; 13];
+    let r = (out_rate / in_rate).min(1.0);
+    let i = ((r * 16.0).round() as usize).clamp(4, 16);
+    KERNELS[i - 4].get_or_init(|| Kernel::new(i as f64 / 16.0 * 0.97))
+}
+
+/* ------------------------------------------------------------ лимитер */
+
+/// Мягкий пиковый лимитер на выходе: пока сигнал не выше 0 дБFS — не трогает его вовсе,
+/// а при перегрузе (громкость +дБ, звук поверх голоса) плавно прижимает вместо жёсткой обрезки.
+struct Limiter {
+    env: f32,
+    release: f32,
+}
+
+impl Limiter {
+    fn new(rate: f64) -> Self {
+        Self { env: 1.0, release: 1.0 - (-1.0 / (0.15 * rate)).exp() as f32 }
+    }
+
+    fn process(&mut self, l: f32, r: f32) -> (f32, f32) {
+        let peak = l.abs().max(r.abs());
+        let want = if peak > 1.0 { 1.0 / peak } else { 1.0 };
+        self.env = if want < self.env { want } else { self.env + (want - self.env) * self.release };
+        ((l * self.env).clamp(-1.0, 1.0), (r * self.env).clamp(-1.0, 1.0))
+    }
+}
+
 /* ------------------------------------------------------------ микшер */
 
 struct Voice {
     id: u64,
     clip: Arc<Clip>,
+    /// Громкость самого звука (из его настройки в дБ).
+    gain: f32,
     /// Позиция в кадрах исходника — своя у наушников и у кабеля: у них может быть разная частота.
     pos: [f64; 2],
     done: [bool; 2],
@@ -137,36 +227,68 @@ pub struct Shared {
     broken: AtomicBool,
 }
 
-/// Ползунок 0–100 в громкость: квадрат ближе к тому, как слышит ухо.
-fn slider_gain(v: u32) -> f32 {
-    let x = v.min(100) as f32 / 100.0;
-    x * x
-}
-
 impl Shared {
     fn set_gains(&self, s: &Settings) {
-        self.gain[PHONES].store(slider_gain(s.vol_self).to_bits(), Relaxed);
-        self.gain[CABLE].store(slider_gain(s.vol_mic).to_bits(), Relaxed);
+        self.gain[PHONES].store(db_gain(s.self_db).to_bits(), Relaxed);
+        self.gain[CABLE].store(db_gain(s.mic_db).to_bits(), Relaxed);
     }
 
     /// Подмешивает звуки в стерео-буфер `out` (L, R, L, R…) для устройства с частотой `rate`.
     fn mix_voices(&self, t: usize, rate: f64, out: &mut [f32]) {
-        let g = f32::from_bits(self.gain[t].load(Relaxed)) / 32768.0;
+        let dev = f32::from_bits(self.gain[t].load(Relaxed));
         let Ok(mut vs) = self.voices.lock() else { return };
         for v in vs.iter_mut().filter(|v| !v.done[t]) {
-            let step = v.clip.rate as f64 / rate;
+            let g = dev * v.gain / 32768.0;
             let (d, n) = (&v.clip.data, v.clip.frames());
+            if v.clip.rate as f64 == rate {
+                // Частоты совпали — без пересчёта, отсчёт в отсчёт.
+                let mut i = v.pos[t] as usize;
+                for o in out.chunks_exact_mut(2) {
+                    if i >= n {
+                        v.done[t] = true;
+                        break;
+                    }
+                    o[0] += d[2 * i] as f32 * g;
+                    o[1] += d[2 * i + 1] as f32 * g;
+                    i += 1;
+                }
+                v.pos[t] = i as f64;
+                continue;
+            }
+            let step = v.clip.rate as f64 / rate;
+            let k = kernel(rate, v.clip.rate as f64);
             let mut pos = v.pos[t];
             for o in out.chunks_exact_mut(2) {
                 let i = pos as usize;
-                if i + 1 >= n {
+                if i >= n {
                     v.done[t] = true;
                     break;
                 }
-                let k = (pos - i as f64) as f32;
-                let (l0, r0, l1, r1) = (d[2 * i] as f32, d[2 * i + 1] as f32, d[2 * i + 2] as f32, d[2 * i + 3] as f32);
-                o[0] += (l0 + (l1 - l0) * k) * g;
-                o[1] += (r0 + (r1 - r0) * k) * g;
+                let fp = (pos - i as f64) * PHASES as f64;
+                let p = (fp as usize).min(PHASES - 1);
+                let a = (fp - p as f64) as f32;
+                let (r0, r1) = (k.row(p), k.row(p + 1));
+                let coef: [f32; TAPS] = std::array::from_fn(|j| r0[j] + (r1[j] - r0[j]) * a);
+                let base = i as i64 - (HALF - 1);
+                let (mut l, mut r) = (0f32, 0f32);
+                if base >= 0 && base as usize + TAPS <= n {
+                    // Обычный случай — окно целиком внутри звука, без проверок.
+                    let w = &d[2 * base as usize..2 * (base as usize + TAPS)];
+                    for (c, f) in coef.iter().zip(w.chunks_exact(2)) {
+                        l += f[0] as f32 * c;
+                        r += f[1] as f32 * c;
+                    }
+                } else {
+                    for (j, c) in coef.iter().enumerate() {
+                        let idx = base + j as i64;
+                        if (0..n as i64).contains(&idx) {
+                            l += d[2 * idx as usize] as f32 * c;
+                            r += d[2 * idx as usize + 1] as f32 * c;
+                        }
+                    }
+                }
+                o[0] += l * g;
+                o[1] += r * g;
                 pos += step;
             }
             v.pos[t] = pos;
@@ -249,6 +371,7 @@ fn build_out<T: SizedSample + FromSample<f32>>(dev: &Device, cfg: &StreamConfig,
     let rate = cfg.sample_rate.0 as f64;
     let (sh, sh_err) = (sh.clone(), sh.clone());
     let mut mix: Vec<f32> = Vec::new();
+    let mut lim = Limiter::new(rate);
     dev.build_output_stream(
         cfg,
         move |data: &mut [T], _| {
@@ -260,7 +383,7 @@ fn build_out<T: SizedSample + FromSample<f32>>(dev: &Device, cfg: &StreamConfig,
                 sh.mix_mic(rate, &mut mix);
             }
             for (o, m) in data.chunks_exact_mut(ch).zip(mix.chunks_exact(2)) {
-                let (l, r) = (m[0].clamp(-1.0, 1.0), m[1].clamp(-1.0, 1.0));
+                let (l, r) = lim.process(m[0], m[1]);
                 if ch == 1 {
                     o[0] = T::from_sample((l + r) * 0.5);
                 } else {
@@ -337,7 +460,7 @@ struct Cfg {
 }
 
 enum Cmd {
-    Play(u64, PathBuf),
+    Play(u64, PathBuf, f32),
     Config(Cfg),
     Forget(u64),
     Rescan,
@@ -367,8 +490,16 @@ impl Audio {
         Self { shared, tx, status }
     }
 
-    pub fn play(&self, id: u64, path: PathBuf) {
-        let _ = self.tx.send(Cmd::Play(id, path));
+    /// `gain_db` — громкость самого звука.
+    pub fn play(&self, id: u64, path: PathBuf, gain_db: f32) {
+        let _ = self.tx.send(Cmd::Play(id, path, db_gain(gain_db)));
+    }
+
+    /// Громкость звука поменяли, пока он играет, — слышно сразу.
+    pub fn set_gain(&self, id: u64, gain_db: f32) {
+        if let Ok(mut vs) = self.shared.voices.lock() {
+            vs.iter_mut().filter(|v| v.id == id).for_each(|v| v.gain = db_gain(gain_db));
+        }
     }
 
     pub fn stop(&self, id: u64) {
@@ -493,7 +624,7 @@ impl Engine {
         loop {
             let busy = !self.playing.is_empty() || self.sh.voices.lock().map(|v| !v.is_empty()).unwrap_or(false);
             match rx.recv_timeout(Duration::from_millis(if busy { 100 } else { 1000 })) {
-                Ok(Cmd::Play(id, path)) => self.play(id, &path),
+                Ok(Cmd::Play(id, path, gain)) => self.play(id, &path, gain),
                 Ok(Cmd::Config(c)) => {
                     if c != self.cfg {
                         self.cfg = c;
@@ -518,13 +649,13 @@ impl Engine {
         self.retry_at = None;
     }
 
-    fn play(&mut self, id: u64, path: &PathBuf) {
+    fn play(&mut self, id: u64, path: &PathBuf, gain: f32) {
         match self.cache.get(id, path) {
             Ok(clip) => {
                 if let Ok(mut vs) = self.sh.voices.lock() {
                     // Повторное нажатие — звук начинается заново.
                     vs.retain(|v| v.id != id);
-                    vs.push(Voice { id, clip, pos: [0.0; 2], done: [false; 2] });
+                    vs.push(Voice { id, clip, gain, pos: [0.0; 2], done: [false; 2] });
                 }
                 self.last_active = Some(Instant::now());
                 self.retry_at = None;
@@ -678,14 +809,84 @@ mod tests {
         let sh = shared();
         // 1 секунда 24 кГц, постоянный уровень 0.5.
         let clip = Arc::new(Clip { rate: 24_000, data: vec![16384; 48_000] });
-        sh.voices.lock().unwrap().push(Voice { id: 1, clip, pos: [0.0; 2], done: [false; 2] });
-        let mut buf = vec![0.0f32; 2 * 48_000];
+        sh.voices.lock().unwrap().push(Voice { id: 1, clip, gain: 1.0, pos: [0.0; 2], done: [false; 2] });
+        let mut buf = vec![0.0f32; 2 * 48_100];
         sh.mix_voices(PHONES, 48_000.0, &mut buf);
         // На 48 кГц та же секунда — почти весь буфер.
         assert!((buf[1000] - 0.5).abs() < 0.01);
         assert!(buf[2 * 47_990] > 0.4);
         assert!(sh.voices.lock().unwrap()[0].done[PHONES]);
         assert!(!sh.voices.lock().unwrap()[0].done[CABLE]);
+    }
+
+    /// Синус `freq` Гц, амплитуда 0.5, частота `rate`, `secs` секунд — как клип.
+    fn sine(rate: u32, freq: f64, secs: f64) -> Arc<Clip> {
+        let n = (rate as f64 * secs) as usize;
+        let data = (0..n)
+            .flat_map(|i| {
+                let v = ((i as f64 * freq * std::f64::consts::TAU / rate as f64).sin() * 16384.0) as i16;
+                [v, v]
+            })
+            .collect();
+        Arc::new(Clip { rate, data })
+    }
+
+    /// Уровень на выходе 48 кГц в дБ относительно исходника (середина, без краёв).
+    fn level_db(clip: Arc<Clip>, freq_in: f64) -> f64 {
+        let sh = shared();
+        sh.voices.lock().unwrap().push(Voice { id: 1, clip, gain: 1.0, pos: [0.0; 2], done: [false; 2] });
+        let mut buf = vec![0.0f32; 2 * 48_000];
+        sh.mix_voices(CABLE, 48_000.0, &mut buf);
+        let mid: Vec<f64> = buf[2 * 10_000..2 * 38_000].iter().step_by(2).map(|&x| x as f64).collect();
+        let rms = (mid.iter().map(|x| x * x).sum::<f64>() / mid.len() as f64).sqrt();
+        let _ = freq_in;
+        20.0 * (rms / (0.5 / 2f64.sqrt())).log10()
+    }
+
+    #[test]
+    fn same_rate_is_bit_exact() {
+        let sh = shared();
+        let clip = sine(48_000, 1000.0, 0.1);
+        sh.voices.lock().unwrap().push(Voice { id: 1, clip: clip.clone(), gain: 1.0, pos: [0.0; 2], done: [false; 2] });
+        let mut buf = vec![0.0f32; 2 * 4800];
+        sh.mix_voices(CABLE, 48_000.0, &mut buf);
+        assert!(buf.iter().zip(&clip.data).all(|(&o, &x)| o == x as f32 / 32768.0));
+    }
+
+    #[test]
+    fn resampler_keeps_highs() {
+        // 44,1 → 48 кГц: линейная интерполяция теряла тут −1,5…−5,5 дБ.
+        for f in [1000.0, 10_000.0, 15_000.0, 18_000.0] {
+            let db = level_db(sine(44_100, f, 1.0), f);
+            assert!(db.abs() < 0.2, "{f} Гц: {db:.2} дБ");
+        }
+    }
+
+    #[test]
+    fn downsampling_does_not_alias() {
+        // 96 → 48 кГц: тон 30 кГц нельзя отдать (он бы отразился в слышимые 18 кГц).
+        let db = level_db(sine(96_000, 30_000.0, 1.0), 30_000.0);
+        assert!(db < -60.0, "алиасинг {db:.1} дБ");
+        assert!(level_db(sine(96_000, 15_000.0, 1.0), 15_000.0).abs() < 0.2);
+    }
+
+    #[test]
+    fn limiter_is_transparent_below_full_scale_and_holds_overs() {
+        let mut lim = Limiter::new(48_000.0);
+        for i in 0..48_000 {
+            let x = (i as f32 * 0.05).sin() * 0.999;
+            assert_eq!(lim.process(x, -x), (x, -x));
+        }
+        // +6 дБ перегруза: ни одного отсчёта за пределами ±1, и это не жёсткая обрезка
+        // (она срезала бы 2/3 каждой волны; лимитер касается 1.0 лишь на гребнях).
+        let mut clipped = 0;
+        for i in 0..48_000 {
+            let x = (i as f32 * 0.05).sin() * 2.0;
+            let (l, _) = lim.process(x, x);
+            assert!(l.abs() <= 1.0);
+            clipped += (l.abs() >= 0.9999) as u32;
+        }
+        assert!(clipped < 48_000 / 10, "сплошная обрезка: {clipped}");
     }
 
     #[test]
@@ -731,7 +932,7 @@ mod tests {
             let v = ((i as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 20000.0) as i16;
             [v, v]
         }).collect();
-        sh.voices.lock().unwrap().push(Voice { id: 1, clip: Arc::new(Clip { rate: rate as u32, data }), pos: [0.0; 2], done: [false; 2] });
+        sh.voices.lock().unwrap().push(Voice { id: 1, clip: Arc::new(Clip { rate: rate as u32, data }), gain: 1.0, pos: [0.0; 2], done: [false; 2] });
         let _p = open_out(&pd, PHONES, &sh).expect("наушники не открылись");
         let _c = open_out(&cd, CABLE, &sh).expect("кабель не открылся");
         let _m = open_mic(&md, &sh).expect("микрофон не открылся");
@@ -751,3 +952,4 @@ mod tests {
         assert!(!sh.broken.load(Relaxed));
     }
 }
+

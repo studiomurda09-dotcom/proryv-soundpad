@@ -157,6 +157,7 @@ function renderSounds() {
       <div class="sound ${playingIds.has(s.id) ? "on" : ""}" data-id="${s.id}">
         <button class="play" data-act="play" title="${playingIds.has(s.id) ? "Остановить" : "Проиграть"}">${playingIds.has(s.id) ? ICON.stop : ICON.play}</button>
         <span class="nm" data-raw>${esc(s.name)}</span>
+        <label class="gain" title="${L("Громкость этого звука", "This sound's volume")}"><input type="range" min="-30" max="12" step="0.5" class="range" data-gain value="${s.gain_db || 0}"><span class="mono" data-raw>${fmtDb(s.gain_db || 0)}</span></label>
         <button class="key" data-act="key"></button>
         <button class="icon-btn" data-act="rename" title="Переименовать">${ICON.edit}</button>
         <button class="icon-btn del" data-act="del" title="Удалить">${ICON.del}</button>
@@ -169,6 +170,19 @@ function renderSounds() {
   paintStopKey();
   paintHero();
 }
+
+// Громкость отдельного звука: подпись — пока тянут, сохранение — когда отпустили.
+$("#sounds").addEventListener("input", (e) => {
+  if (e.target.matches("[data-gain]")) e.target.nextElementSibling.textContent = fmtDb(Number(e.target.value));
+});
+$("#sounds").addEventListener("change", (e) => {
+  if (!e.target.matches("[data-gain]")) return;
+  const id = Number(e.target.closest(".sound").dataset.id);
+  const db = Number(e.target.value);
+  const s = sounds.find((x) => x.id === id);
+  if (s) s.gain_db = db;
+  invoke("set_sound_gain", { id, db }).catch((err) => toast(String(err)));
+});
 
 $("#sounds").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
@@ -286,14 +300,19 @@ document.querySelectorAll("[data-vol]").forEach((r) => {
   r.oninput = () => {
     settings[r.dataset.vol] = Number(r.value);
     paintVolumes();
-    invoke("set_volume", { volSelf: settings.vol_self, volMic: settings.vol_mic });
+    invoke("set_volume", { selfDb: settings.self_db, micDb: settings.mic_db });
     clearTimeout(volTimer);
     volTimer = setTimeout(() => saveSoon(0), 300);
   };
 });
 function paintVolumes() {
   document.querySelectorAll("[data-vol]").forEach((r) => (r.value = settings[r.dataset.vol]));
-  document.querySelectorAll("[data-vol-val]").forEach((s) => (s.textContent = settings[s.dataset.volVal] + "%"));
+  document.querySelectorAll("[data-vol-val]").forEach((s) => (s.textContent = fmtDb(settings[s.dataset.volVal])));
+}
+// −4,5 дБ / +3 дБ / 0 дБ
+function fmtDb(v) {
+  const n = Math.abs(v).toString().replace(".", L(",", "."));
+  return (v > 0 ? "+" : v < 0 ? "−" : "") + n + L(" дБ", " dB");
 }
 
 /* ---------- Микрофон и VB-CABLE ---------- */
@@ -582,7 +601,7 @@ async function startUpdates() {
 /* ---------- Заглушка для просмотра в обычном браузере ---------- */
 function mockInvoke(cmd, args) {
   const emit = (n, payload) => (MOCK_L[n] || []).forEach((f) => f({ payload }));
-  const DEF = { out_device: "", mic_device: "", vol_self: 60, vol_mic: 80, mic_passthrough: true, stop_hotkey: "Ctrl+Alt+Backspace", close_to_tray: true, check_updates: "off", language: savedLang, theme: "dark", accent: "#ffffff", backdrop: "none", bg_image: "", bg_dim: 60, animations: true };
+  const DEF = { out_device: "", mic_device: "", self_db: -6, mic_db: 0, mic_passthrough: true, stop_hotkey: "Ctrl+Alt+Backspace", close_to_tray: true, check_updates: "off", language: savedLang, theme: "dark", accent: "#ffffff", backdrop: "none", bg_image: "", bg_dim: 60, animations: true };
   const m = (mockInvoke.s ||= {
     settings: structuredClone(DEF),
     sounds: [["Бадум-тсс", "Ctrl+Alt+Digit1"], ["Сирена", "Ctrl+Alt+Digit2"], ["Аплодисменты", "Numpad5"], ["Ой, всё", ""], ["Wasted", "Ctrl+Shift+KeyW"]].map(([name, hotkey], i) => ({ id: i + 1, name, file: i + ".mp3", hotkey })),

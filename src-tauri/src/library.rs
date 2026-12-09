@@ -16,6 +16,9 @@ pub struct Sound {
     pub file: String,
     #[serde(default)]
     pub hotkey: String,
+    /// Громкость этого звука, дБ: 0 — как в файле.
+    #[serde(default)]
+    pub gain_db: f32,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -88,7 +91,7 @@ impl Library {
         let file = format!("{id}.{ext}");
         fs::copy(src, sounds_dir().join(&file)).map_err(|e| format!("Не удалось скопировать: {e}"))?;
         let name = src.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| file.clone());
-        self.sounds.push(Sound { id, name, file, hotkey: String::new() });
+        self.sounds.push(Sound { id, name, file, hotkey: String::new(), gain_db: 0.0 });
         Ok(())
     }
 
