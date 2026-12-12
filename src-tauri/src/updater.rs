@@ -8,6 +8,7 @@ use std::{env, fs, os::windows::process::CommandExt, path::PathBuf, process::Com
 
 const API: &str = "https://api.github.com/repos/studiomurda09-dotcom/proryv-soundpad/releases/latest";
 const DOWNLOAD: &str = "https://github.com/studiomurda09-dotcom/proryv-soundpad/releases/download/";
+const WEB: &str = "https://github.com/studiomurda09-dotcom/proryv-soundpad/releases/";
 const NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Deserialize)]
@@ -61,19 +62,71 @@ fn pick(json: &str, current: &str) -> Result<Option<Update>, String> {
 }
 
 fn curl() -> Command {
+    let mut c = curl_raw();
+    c.arg("-L");
+    c
+}
+
+fn curl_raw() -> Command {
     // Полный путь: чтобы не подхватить чужой curl.exe из текущей папки или PATH.
     let root = env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| r"C:\Windows".into());
     let mut c = Command::new(root.join(r"System32\curl.exe"));
-    c.creation_flags(NO_WINDOW).args(["-q", "-sS", "-L", "--fail", "--proto", "=https", "--proto-redir", "=https", "-A", "ProryvSoundpad"]);
+    c.creation_flags(NO_WINDOW).args(["-q", "-sS", "--fail", "--proto", "=https", "--proto-redir", "=https", "-A", "ProryvSoundpad"]);
     c
 }
 
 pub fn check() -> Result<Option<Update>, String> {
+    // API GitHub отвечает только на 60 запросов в час с одного IP: у кого общий IP (провайдер, VPN),
+    // лимит быстро кончается. Тогда берём то же самое с обычных страниц релизов — у них лимита нет.
     let out = curl().args(["--max-time", "15", API]).output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err("Не удалось связаться с GitHub".into());
+    let json = match out.status.success() {
+        true => String::from_utf8_lossy(&out.stdout).into_owned(),
+        false => web_release_json().ok_or("Не удалось связаться с GitHub")?,
+    };
+    pick(&json, env!("CARGO_PKG_VERSION"))
+}
+
+/// Ответ в формате API, собранный со страниц github.com.
+fn web_release_json() -> Option<String> {
+    // /releases/latest отвечает редиректом на /releases/tag/<тег>.
+    let out = curl_raw().args(["--max-time", "15", "-o", "NUL", "-w", "%{redirect_url}"]).arg(format!("{WEB}latest")).output().ok()?;
+    let tag = String::from_utf8_lossy(&out.stdout).rsplit_once("/releases/tag/")?.1.trim().to_string();
+    if tag.is_empty() || !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
+        return None;
     }
-    pick(&String::from_utf8_lossy(&out.stdout), env!("CARGO_PKG_VERSION"))
+    let html = curl().args(["--max-time", "15"]).arg(format!("{WEB}expanded_assets/{tag}")).output().ok()?;
+    html.status.success().then(|| release_from_html(&tag, &String::from_utf8_lossy(&html.stdout)))
+}
+
+/// Со страницы expanded_assets: у каждого файла после ссылки …/releases/download/<тег>/<имя>"
+/// идут его sha256:<hex> и размер («8.02 MB»).
+fn release_from_html(tag: &str, html: &str) -> String {
+    let assets: Vec<serde_json::Value> = html
+        .split("/releases/download/")
+        .skip(1)
+        .filter_map(|chunk| {
+            let name = chunk.split_once('"')?.0.strip_prefix(&format!("{tag}/"))?;
+            let sha = chunk.split_once("sha256:").map(|(_, s)| s.chars().take_while(char::is_ascii_hexdigit).collect::<String>());
+            let size = chunk.split(['>', '<']).find_map(|t| {
+                let (num, unit) = t.trim().split_once(' ')?;
+                let mul = match unit {
+                    "Bytes" => 1.0,
+                    "KB" => 1024.0,
+                    "MB" => 1048576.0,
+                    "GB" => 1073741824.0,
+                    _ => return None,
+                };
+                Some((num.parse::<f64>().ok()? * mul) as u64)
+            });
+            Some(serde_json::json!({
+                "name": name,
+                "browser_download_url": format!("{DOWNLOAD}{tag}/{name}"),
+                "digest": sha.map(|s| format!("sha256:{s}")),
+                "size": size.unwrap_or(0),
+            }))
+        })
+        .collect();
+    serde_json::json!({ "tag_name": tag, "body": "", "assets": assets }).to_string()
 }
 
 fn updates_dir() -> PathBuf {
@@ -128,6 +181,21 @@ mod tests {
         assert!(pick(&json("v0.4.0", &url, "null"), "0.3.0").is_err());
         assert!(pick(&json("v0.4.0", "https://evil.example/ProryvSoundpad-Setup-0.4.0.exe", &sha), "0.3.0").is_err());
         assert!(pick("{}", "0.3.0").is_err());
+    }
+
+    #[test]
+    fn web_page_gives_same_release_as_api() {
+        let html = format!(
+            r#"<a href="/o/r/releases/download/v0.9.1/ProryvSoundpad-Setup-0.9.1.exe" rel="nofollow"><span>ProryvSoundpad-Setup-0.9.1.exe</span></a>
+            <span class="Truncate-text">sha256:{}</span> <span>8.02 MB</span>
+            <a href="/o/r/releases/download/v0.9.1/notes.txt">notes.txt</a>"#,
+            "b".repeat(64)
+        );
+        let up = pick(&release_from_html("v0.9.1", &html), "0.1.0").unwrap().unwrap();
+        assert_eq!(up.version, "0.9.1");
+        assert_eq!(up.sha256, "b".repeat(64));
+        assert_eq!(up.size, (8.02 * 1048576.0) as u64);
+        assert!(pick(&release_from_html("v0.9.1", "<html></html>"), "0.1.0").is_err());
     }
 
     /// Нужен интернет: cargo test live -- --ignored
