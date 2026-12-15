@@ -45,6 +45,8 @@ const EN = {
   "Ваш микрофон": "Your microphone", "Голос с него идёт в «CABLE Output» вместе со звуками.": "Your voice from it goes into “CABLE Output” along with the sounds.",
   "Пропускать голос в виртуальный микрофон": "Pass your voice into the virtual mic",
   "Вас слышно в Discord и между звуками, и во время них. Выключите, если в CABLE должны идти только звуки.": "People hear you in Discord between sounds and during them. Turn off if only sounds should go into CABLE.",
+  "Демонстрация экрана в Discord": "Screen sharing in Discord",
+  "Если голос попадает в звук демонстрации, попробуйте показать отдельное окно вместо всего экрана. Если голос всё равно слышен, остановите демонстрацию или выключите передачу её звука.": "If your voice is audible in the stream audio, try sharing a single window instead of the entire screen. If it is still audible, stop sharing or turn off audio sharing.",
   "Как включить в Discord": "How to set it up in Discord",
   "Откройте Discord → Настройки → «Голос и видео»": "Open Discord → Settings → “Voice & Video”",
   "Устройство ввода: «CABLE Output (VB-Audio Virtual Cable)»": "Input device: “CABLE Output (VB-Audio Virtual Cable)”",
