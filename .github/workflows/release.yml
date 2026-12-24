@@ -40,6 +40,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Тесты не прошли — релиза не будет.
+      - name: Test
+        shell: bash
+        run: |
+          for f in ui/*.js; do node --check "$f"; done
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+
       # ---------- 1. Программа ----------
       - name: Build app
         run: npx tauri build --no-bundle
