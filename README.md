@@ -17,10 +17,13 @@
 ## Что умеет
 
 - **Библиотека звуков.** mp3, wav и ogg — кнопкой «Добавить звуки» или просто перетащите файлы в окно. Файлы копируются к себе, так что оригиналы можно удалять.
+- **Порядок в библиотеке.** Поиск по названию, папки и свой порядок звуков — перетаскиванием за ручку слева.
+- **Настройки каждого звука.** Обрезка начала и конца по форме волны (сам файл не меняется), повтор по кругу и режим «играет, пока держите клавишу».
+- **Библиотека одним файлом.** Настройки → «Данные»: сохранить все звуки с папками, порядком, клавишами и обрезкой в zip и добавить их на другом компьютере.
 - **Горячая клавиша на каждый звук.** Работает везде, даже в игре и когда окно закрыто. Повторное нажатие запускает звук заново. Есть общая клавиша «Остановить все» (по умолчанию `Ctrl + Alt + Backspace`).
 - **Громкость в дБ.** «Себе» — сколько слышите вы в наушниках, «В микрофон» — сколько слышат в Discord и играх, плюс своя громкость у каждого звука: от −30 до +12 дБ, 0 дБ — как в файле. Перегруз мягко сдерживает лимитер, без хрипа.
 - **Чистый звук.** Если частота файла и устройства разная (44,1 и 48 кГц), звук пересчитывается качественным sinc-ресемплером — верха не срезаются. Если совпадает — идёт отсчёт в отсчёт.
-- **Ваш голос не пропадает.** Настоящий микрофон подмешивается в виртуальный, поэтому вас слышно и между звуками, и во время них. Можно выключить.
+- **Ваш голос не пропадает.** Настоящий микрофон подмешивается в виртуальный, поэтому вас слышно и между звуками, и во время них. Можно выключить. Громкость голоса настраивается отдельно, рядом — индикатор уровня.
 - **Работает в фоне.** Крестик сворачивает в трей, окно при этом закрывается целиком — остаются только звук и горячие клавиши. Можно запускать вместе с Windows.
 
 ## Как это устроено
@@ -54,7 +57,7 @@ VB-CABLE — бесплатный виртуальный аудиокабель 
 
 - В трее окно с интерфейсом уничтожается целиком, браузерный движок не висит в фоне.
 - Наушники открываются, только пока играет звук (и пару секунд после), — Windows спокойно уходит в сон.
-- Звуки читаются в память по нажатию, недавние держатся в небольшом кеше (до 32 МБ).
+- Заранее в память читаются только звуки с горячими клавишами (у длинных — первые секунды), всего не больше 32 МБ. Остальное читается, пока звук уже играет.
 
 ## Сборка
 
@@ -94,10 +97,13 @@ Get `ProryvSoundpad-Setup-x.y.z.exe` from [Releases](../../releases/latest). Ins
 ## Features
 
 - **Sound library.** mp3, wav and ogg — use “Add sounds” or drop files into the window. Files are copied into the app, so you can delete the originals.
+- **A tidy library.** Search by name, folders, and your own order — drag sounds by the handle on the left.
+- **Settings for every sound.** Trim the start and end on a waveform (the file itself is not changed), repeat, and “play while the key is held”.
+- **The library in one file.** Settings → “Data”: save all sounds with folders, order, hotkeys and trims to a zip and add them on another PC.
 - **A hotkey for every sound.** Works everywhere, even in games and with the window closed. Pressing again restarts the sound. A global “Stop all” hotkey (`Ctrl + Alt + Backspace` by default).
 - **Volume in dB.** “For me” — what you hear in your headphones; “Into the mic” — what people hear in Discord and games; plus a volume for every sound: −30 to +12 dB, 0 dB is as in the file. A soft limiter holds overload back instead of crackling.
 - **Clean sound.** When the file and device rates differ (44.1 vs 48 kHz) a high-quality sinc resampler converts it — no dulled highs. When they match, samples go through untouched.
-- **Your voice doesn't drop.** Your real microphone is mixed into the virtual one, so people hear you between sounds and during them. Can be turned off.
+- **Your voice doesn't drop.** Your real microphone is mixed into the virtual one, so people hear you between sounds and during them. Can be turned off. Your voice has its own volume with a level meter next to it.
 - **Runs in the background.** The close button hides to the tray and the window closes completely — only sound and hotkeys keep running. Can start with Windows.
 
 ## How it works

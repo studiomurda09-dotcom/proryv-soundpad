@@ -316,7 +316,7 @@ $("#btnGo").onclick = () => {
 
 /* Заглушка для просмотра в браузере */
 function mock(cmd) {
-  if (cmd === "info") return Promise.resolve({ mode: "install", dir: "C:\\Users\\you\\AppData\\Local\\Programs\\Proryv Soundpad", version: "0.1.0", installed: false });
+  if (cmd === "info") return Promise.resolve({ mode: "install", dir: "C:\\Users\\you\\AppData\\Local\\Programs\\Proryv Soundpad", version: "0.2.0", installed: false });
   if (cmd === "install") return new Promise((res) => {
     const subs = ["Закрываем запущенную копию…", "4.2 / 9.8 МБ", "Меню «Пуск» и рабочий стол", "Регистрируем…"];
     let p = 0;
