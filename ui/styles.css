@@ -271,7 +271,7 @@ body.theme-light .modal-box, body.theme-light .toast { box-shadow: 0 10px 30px r
 .sound.on .nm { color: var(--text); font-weight: 600; }
 .sound.on { background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 
-.key { min-width: 116px; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px dashed var(--control-border); background: none; color: var(--text-3); font: 12px var(--mono); white-space: nowrap; transition: background .12s, border-color .12s, color .12s; }
+.key { flex: none; min-width: 116px; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px dashed var(--control-border); background: none; color: var(--text-3); font: 12px var(--mono); white-space: nowrap; transition: background .12s, border-color .12s, color .12s; }
 .key:hover { color: var(--text); border-color: var(--accent); }
 .key.set { border-style: solid; background: var(--control); color: var(--text); }
 .key.rec { border-style: solid; border-color: var(--accent); color: var(--text); animation: blink 1s ease-in-out infinite; }
@@ -300,3 +300,63 @@ body.theme-light .modal-box, body.theme-light .toast { box-shadow: 0 10px 30px r
 .progress-line { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--text-2); font-size: 13px; }
 .row-item select { max-width: 320px; }
 .modal-box input:not([type]) { width: 100%; margin: -6px 0 18px; }
+
+/* ---------- Библиотека: поиск, папки, порядок ---------- */
+.lib-tools { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.lib-tools input { flex: none; width: 100%; }
+.lib-tools .chips { align-items: center; }
+.lib-tools .chip { padding: 5px 12px; color: var(--text-2); cursor: default; max-width: 220px; transition: background .12s, color .12s; }
+.lib-tools .chip:hover { background: var(--control-hover); color: var(--text); }
+.lib-tools .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-tools .chip b { font-weight: 400; color: var(--text-3); margin-left: 4px; }
+.lib-tools .chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.lib-tools .chip.active b { color: inherit; opacity: .6; }
+.lib-tools .chip.drop { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text); }
+.lib-tools .icon-btn { opacity: 1; }
+.sound { position: relative; padding-left: 26px; }
+.sound .grip { position: absolute; left: 4px; top: 0; bottom: 0; width: 20px; padding: 0; border: 0; background: none; color: var(--text-3); display: grid; place-items: center; cursor: grab; opacity: 0; touch-action: none; }
+.sound:hover .grip, .grip:focus-visible { opacity: 1; }
+.grip svg.i { width: 14px; height: 14px; stroke-width: 2.4; }
+.sound .nm { flex: 0 1 auto; }
+.sound .tags { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.sound .tags span { display: flex; flex: none; }
+.sound .tags svg.i { width: 14px; height: 14px; }
+.sound.dragging { opacity: .4; }
+.sound.before::after, .sound.after::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 1; }
+.sound.before::after { top: -1px; }
+.sound.after::after { bottom: -1px; }
+body.drag-sound, body.drag-sound * { cursor: grabbing !important; }
+
+/* ---------- Настройки звука ---------- */
+.modal-box.wide { width: 560px; max-height: calc(100% - 24px); overflow-y: auto; }
+.modal-box.wide input:not([type]) { margin: 4px 0 14px; }
+.modal-box.wide .list { margin-bottom: 18px; }
+.modal-box.wide .row-item { padding: 12px 16px; }
+.row-item.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.trim-head { display: flex; align-items: center; gap: 6px; }
+.trim-head .mono { flex: 1; margin-left: 8px; }
+.wave { position: relative; height: 64px; border-radius: 8px; background: var(--input-bg); border: 1px solid var(--control-border); overflow: hidden; }
+.wave svg { position: absolute; left: 5px; width: calc(100% - 10px); height: 100%; }
+.wave rect { fill: var(--track); }
+.wave rect.in { fill: var(--accent); }
+.wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; pointer-events: none; }
+.wave input::-webkit-slider-thumb { appearance: none; pointer-events: auto; width: 10px; height: 62px; border: 0; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 1px var(--bg); cursor: ew-resize; }
+.wave input:focus-visible { outline: none; }
+.wave input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--accent); }
+
+.meter { width: 220px; height: 6px; }
+.meter i { transition: width .08s linear; background: var(--ok); }
+.meter.hot i { background: var(--warn); }
+.meter.clip i { background: var(--err); }
+
+/* Маленькое окно: место — названиям звуков и окну настроек. */
+@media (max-width: 920px) {
+  .sound { gap: 8px; }
+  .sound .gain .mono { display: none; }
+  .sound .gain .range { width: 64px; }
+}
+@media (max-height: 600px) {
+  .modal-box.wide { padding: 14px 24px; }
+  .modal-box.wide .row-item { padding: 9px 16px; }
+  .modal-box.wide .list { margin-bottom: 12px; }
+}

@@ -10,7 +10,7 @@
   <div class="titlebar" data-tauri-drag-region>
     <div class="tb-left" data-tauri-drag-region>
       <span class="brand" data-tauri-drag-region><img src="logo.png" alt="" data-tauri-drag-region>Proryv Soundpad</span>
-      <span class="ver" id="ver" data-tauri-drag-region>v0.1.0</span>
+      <span class="ver" id="ver" data-tauri-drag-region>v0.2.0</span>
     </div>
     <div class="tb-right">
       <button class="win-btn" id="btnMin" title="Свернуть"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -60,6 +60,10 @@
         </div>
 
         <div class="h2-row"><h2>Звуки</h2><small>Перетащите mp3, wav или ogg прямо в окно. Клавиши работают и в играх, когда окно закрыто.</small></div>
+        <div class="lib-tools">
+          <input id="search" placeholder="Поиск по названию" spellcheck="false">
+          <div class="chips" id="folders"></div>
+        </div>
         <div id="sounds"></div>
       </section>
 
@@ -86,6 +90,10 @@
             <select data-setting="mic_device" id="selMic" data-raw></select></div>
           <label class="row-item"><div class="ri-text"><div>Пропускать голос в виртуальный микрофон</div><small id="voiceState">Вас слышно в Discord и между звуками, и во время них. Выключите, если в CABLE должны идти только звуки.</small></div>
             <span class="switch"><input type="checkbox" data-setting="mic_passthrough"><i></i></span></label>
+          <div class="row-item"><div class="ri-text"><div>Громкость голоса</div><small>Насколько громко вас слышат в Discord и играх. 0 дБ — как с микрофона.</small></div>
+            <div class="vol"><input type="range" min="-30" max="12" step="0.5" class="range" data-vol="voice_db"><span class="mono" data-vol-val="voice_db" data-raw></span></div></div>
+          <div class="row-item"><div class="ri-text"><div>Уровень голоса</div><small id="levelHint"></small></div>
+            <div class="vol"><div class="bar meter" id="meter"><i></i></div><span class="mono" id="levelVal" data-raw></span></div></div>
         </div>
 
         <h2>Как включить в Discord</h2>
@@ -153,6 +161,10 @@
 
         <h2>Данные</h2>
         <div class="list">
+          <div class="row-item"><div class="ri-text"><div>Сохранить библиотеку в файл</div><small>Все звуки с папками, порядком, клавишами и обрезкой — одним файлом. Для копии или другого компьютера.</small></div>
+            <button class="btn ghost sm" id="libExport">Сохранить…</button></div>
+          <div class="row-item"><div class="ri-text"><div>Добавить звуки из такого файла</div><small>Ваши звуки останутся, новые добавятся к ним. Такие же второй раз не добавятся.</small></div>
+            <button class="btn ghost sm" id="libImport">Выбрать…</button></div>
           <div class="row-item"><div class="ri-text"><div>Сбросить настройки</div><small>Громкость, устройства, тема и цвет вернутся к стандартным. Звуки и их клавиши останутся.</small></div>
             <button class="btn ghost sm" id="resetAll">Сбросить</button></div>
         </div>
@@ -193,6 +205,32 @@
       <div class="modal-actions">
         <button class="btn ghost" id="mCancel">Отмена</button>
         <button class="btn primary" id="mOk">Да</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Настройки звука -->
+  <div class="modal hidden" id="soundModal">
+    <div class="modal-box wide">
+      <h3>Настройки звука</h3>
+      <input id="sName" maxlength="80" placeholder="Название звука" spellcheck="false">
+      <div class="list">
+        <div class="row-item"><div class="ri-text"><div>Папка</div></div><select id="sFolder" data-raw></select></div>
+        <div class="row-item col">
+          <div class="trim-head"><div>Обрезка</div><span class="mono" id="sTimes" data-raw></span>
+            <button class="btn link sm" id="sWhole">Весь звук</button><button class="btn ghost sm" id="sPlay">Послушать</button></div>
+          <div class="wave" id="sWave"><svg preserveAspectRatio="none"></svg>
+            <input type="range" id="sStart" min="0" step="10" title="Начало"><input type="range" id="sEnd" min="0" step="10" title="Конец"></div>
+          <small>Потяните края. Слышно только вам, сам файл не меняется.</small>
+        </div>
+        <label class="row-item"><div class="ri-text"><div>Повторять по кругу</div><small>Остановить — нажать клавишу ещё раз.</small></div>
+          <span class="switch"><input type="checkbox" id="sRepeat"><i></i></span></label>
+        <label class="row-item"><div class="ri-text"><div>Играет, пока держите клавишу</div><small>Отпустили — звук затих.</small></div>
+          <span class="switch"><input type="checkbox" id="sHold"><i></i></span></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="sCancel">Отмена</button>
+        <button class="btn primary" id="sSave">Сохранить</button>
       </div>
     </div>
   </div>

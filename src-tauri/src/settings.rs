@@ -20,6 +20,8 @@ pub struct Settings {
     /// Громкость звуков у себя в наушниках и в микрофоне, дБ: 0 — как в файле.
     pub self_db: f32,
     pub mic_db: f32,
+    /// Громкость голоса с настоящего микрофона, дБ.
+    pub voice_db: f32,
     /// Пропускать свой голос в виртуальный микрофон.
     pub mic_passthrough: bool,
     /// Горячая клавиша «Остановить все».
@@ -46,6 +48,7 @@ impl Default for Settings {
             mic_device: String::new(),
             self_db: -6.0,
             mic_db: 0.0,
+            voice_db: 0.0,
             mic_passthrough: true,
             stop_hotkey: "Ctrl+Alt+Backspace".into(),
             close_to_tray: true,
@@ -85,7 +88,9 @@ pub fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 
 /// Пишем через временный файл и держим копию прошлой целой версии: битый файл не потеряет данные.
 pub fn write_json<T: Serialize + DeserializeOwned>(path: &Path, value: &T) -> std::io::Result<()> {
-    fs::create_dir_all(data_dir())?;
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
     let json = serde_json::to_string_pretty(value).map_err(std::io::Error::other)?;
     if read_json::<T>(path).is_some() {
         let _ = fs::copy(path, path.with_extension("bak"));
@@ -115,6 +120,7 @@ impl Settings {
         }
         s.self_db = clamp_db(s.self_db);
         s.mic_db = clamp_db(s.mic_db);
+        s.voice_db = clamp_db(s.voice_db);
         s
     }
     pub fn save(&self) -> std::io::Result<()> {
